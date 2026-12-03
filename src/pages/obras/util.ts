@@ -2,7 +2,7 @@ import type { ElementType } from 'react'
 import {
   Building2, Handshake, HardHat, Rocket, Hourglass, Wrench, CheckCircle2, Archive, Briefcase,
 } from 'lucide-react'
-import type { EquipeMembro, Obra, ObraDados, Visibilidade } from '../../services/obras'
+import type { EquipeMembro, Obra, ObraDados, ReferenciaComercial, Visibilidade } from '../../services/obras'
 
 // ── Abas (= abas da planilha da Suprimentos) ────────────────────────────────
 // `aba` guarda o nome da aba da planilha (é o que a importação/exportação
@@ -72,7 +72,7 @@ const soDigitos = (t: string) => t.replace(/\D/g, '')
  *  CNPJ/telefone digitado com ou sem pontuação. */
 export function indiceBusca(o: Obra): { texto: string; digitos: string } {
   const partes = [
-    o.nome, o.numero, o.organizacao, o.categoria, o.aba, o.email, o.cnpj, o.cno, o.ie, o.im,
+    o.nome, o.numero, o.organizacao, o.categoria, o.aba, o.email, o.cnpj, o.cno, o.ie, o.im, o.sfobras ?? '',
     o.endereco_fatura, o.endereco_entrega, o.endereco_cobranca, o.observacoes,
     ...o.telefones, ...o.equipe.flatMap(m => [m.cargo, m.nome, m.telefone, m.email]),
   ]
@@ -130,7 +130,7 @@ export function mapaHref(endereco: string): string {
 export function textoDaObra(o: Obra): string {
   const linhas: string[] = [`${o.numero ? `#${o.numero} ` : ''}${o.nome}`]
   if (o.organizacao) linhas.push(o.organizacao)
-  for (const [rotulo, valor] of [['CNPJ', o.cnpj], ['CNO', o.cno], ['IE', o.ie], ['IM', o.im]]) {
+  for (const [rotulo, valor] of [['CNPJ', o.cnpj], ['CNO', o.cno], ['SFOBRAS', o.sfobras], ['IE', o.ie], ['IM', o.im]]) {
     if (valor) linhas.push(`${rotulo}: ${valor}`)
   }
   for (const [rotulo, valor] of [['Entrega', o.endereco_entrega], ['Fatura', o.endereco_fatura], ['Cobrança', o.endereco_cobranca]]) {
@@ -155,9 +155,18 @@ export function formatarDataHora(iso: string): string {
 export function obraVazia(parcial: Partial<ObraDados> = {}): ObraDados {
   return {
     nome: '', numero: '', organizacao: '', aba: '', categoria: '', ativo: true, visivel_padrao: true, visivel_avancado: true, ordem: 0,
-    cnpj: '', cno: '', ie: '', im: '', endereco_fatura: '', endereco_entrega: '', endereco_cobranca: '',
-    email: '', telefones: [], equipe: [], observacoes: '', ...parcial,
+    cnpj: '', cno: '', ie: '', im: '', sfobras: '', endereco_fatura: '', endereco_entrega: '', endereco_cobranca: '',
+    email: '', telefones: [], equipe: [], observacoes: '',
+    banco: '', agencia: '', banco_telefone: '', referencias_comerciais: [], ...parcial,
   }
+}
+
+export function membroVazio(): EquipeMembro {
+  return { colaborador_id: null, cargo: '', nome: '', telefone: '', email: '', agenda_entrega: false, envio_nf: false }
+}
+
+export function referenciaVazia(): ReferenciaComercial {
+  return { empresa: '', contato: '', telefone: '', email: '' }
 }
 
 /** Texto curto quando a obra NÃO é visível pros dois perfis (null = pros dois). */
@@ -168,7 +177,14 @@ export function restricaoDeVisibilidade(o: Visibilidade): string | null {
 
 export function dadosDaObra(o: Obra): ObraDados {
   const { id: _id, documentos: _d, enderecos: _e, cartao_cnpj: _k, criado_em: _c, atualizado_em: _a, ...dados } = o
-  return { ...dados, telefones: [...o.telefones], equipe: o.equipe.map(m => ({ ...m })) }
+  return {
+    // Campos da ficha cadastral com padrão (resposta de um backend anterior a eles).
+    ...obraVazia(),
+    ...dados,
+    telefones: [...o.telefones],
+    equipe: o.equipe.map(m => ({ ...membroVazio(), ...m, agenda_entrega: !!m.agenda_entrega, envio_nf: !!m.envio_nf })),
+    referencias_comerciais: (o.referencias_comerciais ?? []).map(r => ({ ...r })),
+  }
 }
 
 export function copiar(valor: string): Promise<boolean> {

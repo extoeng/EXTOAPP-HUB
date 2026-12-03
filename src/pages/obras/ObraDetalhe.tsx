@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import {
   Building2, FileText, MapPin, Phone, Mail, Users, Hash, X, Pencil, ClipboardCopy, Share2,
-  MessageCircle, Navigation, StickyNote, CopyPlus, Power, Lock, EyeOff,
+  MessageCircle, Navigation, StickyNote, CopyPlus, Power, Lock, EyeOff, FileDown, Loader2, Landmark, Handshake, Truck, Receipt,
 } from 'lucide-react'
-import type { Obra } from '../../services/obras'
+import { baixarFichaCadastral, mensagemErro, type Obra } from '../../services/obras'
 import {
   categoriaMeta, copiar, enderecoPrincipal, mapaHref, restricaoDeVisibilidade, rotuloAba, telHref, telefonePrincipal, textoDaObra, whatsappHref,
 } from './util'
@@ -43,7 +44,17 @@ export function ObraDetalhe({ obra, canManage, onClose, onEditar, onDuplicar, on
   const meta = categoriaMeta(obra.categoria)
   const tel = telefonePrincipal(obra)
   const endereco = enderecoPrincipal(obra)
-  const docs: [string, string][] = ([['CNPJ', obra.cnpj], ['CNO', obra.cno], ['IE', obra.ie], ['IM', obra.im]] as [string, string][]).filter(([, v]) => v)
+  const docs: [string, string][] = ([['CNPJ', obra.cnpj], ['CNO', obra.cno], ['SFOBRAS', obra.sfobras], ['IE', obra.ie], ['IM', obra.im]] as [string, string][]).filter(([, v]) => v)
+  const banco: [string, string][] = ([['Banco', obra.banco], ['Agência', obra.agencia], ['Telefone', obra.banco_telefone]] as [string, string][]).filter(([, v]) => v)
+  const referencias = (obra.referencias_comerciais ?? []).filter(r => r.empresa || r.contato)
+  const [baixandoFicha, setBaixandoFicha] = useState(false)
+
+  async function baixarFicha() {
+    setBaixandoFicha(true)
+    const r = await baixarFichaCadastral(obra.id)
+    setBaixandoFicha(false)
+    if (!r.ok) avisar(`Não foi possível gerar a ficha cadastral: ${mensagemErro(r.erros)}`, true)
+  }
   const ends: [string, string][] = ([['Entrega', obra.endereco_entrega], ['Cobrança', obra.endereco_cobranca], ['Fatura', obra.endereco_fatura]] as [string, string][]).filter(([, v]) => v)
   const equipe = obra.equipe.filter(m => m.nome || m.cargo)
   const podeCompartilhar = typeof navigator.share === 'function'
@@ -88,6 +99,9 @@ export function ObraDetalhe({ obra, canManage, onClose, onEditar, onDuplicar, on
             {obra.email && <AcaoRapida href={`mailto:${obra.email}`} Icon={Mail}>E-mail</AcaoRapida>}
             {endereco && <AcaoRapida href={mapaHref(endereco)} Icon={Navigation} externo>Mapa</AcaoRapida>}
             <AcaoRapida onClick={copiarTudo} Icon={ClipboardCopy}>Copiar</AcaoRapida>
+            <AcaoRapida onClick={baixandoFicha ? undefined : baixarFicha} Icon={baixandoFicha ? Loader2 : FileDown}>
+              {baixandoFicha ? 'Gerando…' : 'Ficha PDF'}
+            </AcaoRapida>
             {podeCompartilhar && (
               <AcaoRapida
                 onClick={() => { navigator.share({ title: obra.nome, text: textoDaObra(obra) }).catch(() => {}) }}
@@ -163,6 +177,12 @@ export function ObraDetalhe({ obra, canManage, onClose, onEditar, onDuplicar, on
                           {m.cargo || 'Sem cargo'}{m.telefone ? ` · ${m.telefone}` : ''}
                         </div>
                         {m.email && <div className="font-hanken text-[12px] text-text-faint truncate">{m.email}</div>}
+                        {(m.agenda_entrega || m.envio_nf) && (
+                          <div className="flex flex-wrap gap-[5px] mt-[4px]">
+                            {m.agenda_entrega && <Selo cor="#3D6FB4" bg="rgba(61,111,180,0.10)" Icon={Truck}>Agenda a entrega</Selo>}
+                            {m.envio_nf && <Selo cor="#2F8F5B" bg="rgba(47,143,91,0.10)" Icon={Receipt}>Recebe a NF</Selo>}
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center flex-shrink-0">
                         {m.telefone && <IconLink href={telHref(m.telefone)} title={`Ligar para ${m.nome}`} Icon={Phone} />}
@@ -172,6 +192,29 @@ export function ObraDetalhe({ obra, canManage, onClose, onEditar, onDuplicar, on
                     </li>
                   )
                 })}
+              </ul>
+            </>
+          )}
+
+          {banco.length > 0 && (
+            <>
+              <SectionTitle Icon={Landmark}>Referências bancárias</SectionTitle>
+              {banco.map(([k, v]) => <Linha key={k} rotulo={k} acoes={<CopyButton value={v} />}>{v}</Linha>)}
+            </>
+          )}
+
+          {referencias.length > 0 && (
+            <>
+              <SectionTitle Icon={Handshake}>Referências comerciais</SectionTitle>
+              <ul className="m-0 p-0 list-none flex flex-col gap-[8px]">
+                {referencias.map((r, i) => (
+                  <li key={i} className="bg-tile-bg/70 rounded-[12px] px-[12px] py-[9px]">
+                    <div className="font-hanken font-medium text-[14px] text-ink truncate">{r.empresa || '—'}</div>
+                    <div className="font-hanken text-[12px] text-text-faint truncate">
+                      {[r.contato, r.telefone, r.email].filter(Boolean).join(' · ')}
+                    </div>
+                  </li>
+                ))}
               </ul>
             </>
           )}

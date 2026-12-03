@@ -17,8 +17,16 @@ export interface Visibilidade { visivel_padrao: boolean; visivel_avancado: boole
 
 /** Pessoa da equipe da obra. Com `colaborador_id`, nome/telefone/e-mail vêm do
  *  cadastro do colaborador (RH) e acompanham mudanças dele; só `cargo` (função
- *  na obra) é editável. Sem `colaborador_id` = texto antigo da planilha. */
-export interface EquipeMembro { colaborador_id: string | null; cargo: string; nome: string; telefone: string; email: string }
+ *  na obra) é editável. Sem `colaborador_id` = texto antigo da planilha.
+ *  `agenda_entrega` / `envio_nf`: aparece na ficha cadastral como contato do
+ *  agendamento da entrega / de envio da nota fiscal (a mesma pessoa pode ter os dois). */
+export interface EquipeMembro {
+  colaborador_id: string | null; cargo: string; nome: string; telefone: string; email: string
+  agenda_entrega: boolean; envio_nf: boolean
+}
+
+/** Referência comercial da ficha cadastral (fornecedor que já atende a obra). */
+export interface ReferenciaComercial { empresa: string; contato: string; telefone: string; email: string }
 
 /** Resultado da busca de colaboradores (autocomplete da equipe). */
 export interface ColaboradorBusca { colaborador_id: string; nome: string; email: string; telefone: string; cargo: string }
@@ -36,6 +44,8 @@ export interface Obra extends Visibilidade {
   cno: string
   ie: string
   im: string
+  /** Nº da obra no SFOBRAS (Prefeitura). */
+  sfobras: string
   endereco_fatura: string
   endereco_entrega: string
   endereco_cobranca: string
@@ -43,6 +53,11 @@ export interface Obra extends Visibilidade {
   telefones: string[]
   equipe: EquipeMembro[]
   observacoes: string
+  /** Ficha cadastral: referência bancária e referências comerciais. */
+  banco: string
+  agencia: string
+  banco_telefone: string
+  referencias_comerciais: ReferenciaComercial[]
   /** Só exibição: CNPJ/CNO/IE/IM preenchidos. */
   documentos: Record<string, string>
   /** Só exibição: Fatura/Entrega/Cobrança preenchidos. */
@@ -184,6 +199,26 @@ export async function importarPlanilha(
   form.append('aplicar', opts.aplicar ? '1' : '0')
   form.append('ausentes', opts.ausentes)
   return resultado(await apiFetch('/obras/importar/', { method: 'POST', body: form }).catch(() => null))
+}
+
+/** Baixa a ficha cadastral da obra em PDF (quem vê a obra). O nome do arquivo
+ *  vem do backend ("<Obra> - Ficha cadastral.pdf", com acento em `filename*`). */
+export async function baixarFichaCadastral(id: string): Promise<Resultado<void>> {
+  const res = await apiFetch(`/obras/${id}/ficha-cadastral/?baixar=1`).catch(() => null)
+  if (!res || !res.ok) return resultado(res)
+  const blob = await res.blob()
+  const disposicao = res.headers.get('Content-Disposition') ?? ''
+  const utf8 = /filename\*=utf-8''([^;]+)/i.exec(disposicao)?.[1]
+  const simples = /filename="([^"]+)"/.exec(disposicao)?.[1]
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = (utf8 ? decodeURIComponent(utf8) : simples) ?? 'Ficha cadastral.pdf'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return { ok: true, data: undefined }
 }
 
 /** Baixa o .xlsx no modelo da planilha da Suprimentos. */

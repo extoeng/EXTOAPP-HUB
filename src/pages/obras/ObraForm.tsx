@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import {
-  X, Save, Plus, Trash2, Building2, FileText, MapPin, Phone, Users, StickyNote, LayoutGrid,
+  X, Save, Plus, Trash2, Building2, FileText, MapPin, Phone, Users, StickyNote, LayoutGrid, Landmark, Handshake,
 } from 'lucide-react'
-import { atualizarObra, criarObra, mensagemErro, type EquipeMembro, type ErrosApi, type Obra, type ObraDados } from '../../services/obras'
-import { ABAS_CONHECIDAS, inputCls, rotuloAba } from './util'
+import {
+  atualizarObra, criarObra, mensagemErro, type EquipeMembro, type ErrosApi, type Obra, type ObraDados, type ReferenciaComercial,
+} from '../../services/obras'
+import { ABAS_CONHECIDAS, inputCls, membroVazio, referenciaVazia, rotuloAba } from './util'
 import { EquipeMembroCampo } from './EquipeMembroCampo'
 import { Botao, ErroCampo, QuemPodeVer, Rotulo, SectionTitle } from './ui'
 
@@ -70,6 +72,8 @@ export function ObraForm({ obraId, inicial, sugestoes, onCancel, onSalvo }: {
   const setTel = (i: number, v: string) => set({ telefones: f.telefones.map((t, j) => (j === i ? v : t)) })
   const setMembro = (i: number, patch: Partial<EquipeMembro>) =>
     set({ equipe: f.equipe.map((m, j) => (j === i ? { ...m, ...patch } : m)) })
+  const setReferencia = (i: number, patch: Partial<ReferenciaComercial>) =>
+    set({ referencias_comerciais: f.referencias_comerciais.map((r, j) => (j === i ? { ...r, ...patch } : r)) })
   const moverMembro = (i: number, d: -1 | 1) => {
     const n = [...f.equipe]
     ;[n[i], n[i + d]] = [n[i + d], n[i]]
@@ -168,6 +172,9 @@ export function ObraForm({ obraId, inicial, sugestoes, onCancel, onSalvo }: {
               <Campo rotulo="Inscrição municipal (IM)" erro={erroDe(erros, 'im')}>
                 <input className={inputCls} value={f.im} onChange={e => set({ im: e.target.value })} maxLength={30} />
               </Campo>
+              <Campo rotulo="SFOBRAS" erro={erroDe(erros, 'sfobras')}>
+                <input className={inputCls} value={f.sfobras} onChange={e => set({ sfobras: e.target.value })} placeholder="0000/0000000-0" maxLength={40} />
+              </Campo>
             </div>
           </Bloco>
 
@@ -216,8 +223,49 @@ export function ObraForm({ obraId, inicial, sugestoes, onCancel, onSalvo }: {
             ))}
             <ErroCampo erro={erroDe(erros, 'equipe') ? 'Confira a equipe: ' + erroDe(erros, 'equipe') : undefined} />
             <Botao variante="fantasma" Icon={Plus} className="self-start text-accent px-[6px]"
-              onClick={() => set({ equipe: [...f.equipe, { colaborador_id: null, cargo: '', nome: '', telefone: '', email: '' }] })}>
+              onClick={() => set({ equipe: [...f.equipe, membroVazio()] })}>
               Adicionar pessoa
+            </Botao>
+          </Bloco>
+
+          <Bloco Icon={Landmark} titulo="Referências bancárias">
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_130px_170px] gap-[12px]">
+              <Campo rotulo="Banco" erro={erroDe(erros, 'banco')}>
+                <input className={inputCls} value={f.banco} onChange={e => set({ banco: e.target.value })} maxLength={80} />
+              </Campo>
+              <Campo rotulo="Agência" erro={erroDe(erros, 'agencia')}>
+                <input className={inputCls} value={f.agencia} onChange={e => set({ agencia: e.target.value })} maxLength={30} />
+              </Campo>
+              <Campo rotulo="Telefone" erro={erroDe(erros, 'banco_telefone')}>
+                <input className={inputCls} type="tel" inputMode="tel" value={f.banco_telefone} onChange={e => set({ banco_telefone: e.target.value })} maxLength={60} />
+              </Campo>
+            </div>
+          </Bloco>
+
+          <Bloco Icon={Handshake} titulo={`Referências comerciais${f.referencias_comerciais.length ? ` (${f.referencias_comerciais.length})` : ''}`}>
+            {f.referencias_comerciais.map((r, i) => (
+              <div key={i} className="rounded-[12px] bg-tile-bg/60 p-[10px] sm:p-[12px] flex flex-col gap-[8px]">
+                <div className="flex items-center gap-[4px]">
+                  <span className="flex-1 font-hanken font-semibold text-[12px] text-label">Referência {i + 1}</span>
+                  <BotaoIcone onClick={() => set({ referencias_comerciais: f.referencias_comerciais.filter((_, j) => j !== i) })}
+                    title="Remover referência" Icon={Trash2} />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[8px]">
+                  <input className={inputCls} value={r.empresa} onChange={e => setReferencia(i, { empresa: e.target.value })}
+                    placeholder="Empresa" aria-label="Empresa" maxLength={120} />
+                  <input className={inputCls} value={r.contato} onChange={e => setReferencia(i, { contato: e.target.value })}
+                    placeholder="Contato" aria-label="Contato" maxLength={120} />
+                  <input className={inputCls} type="tel" inputMode="tel" value={r.telefone} onChange={e => setReferencia(i, { telefone: e.target.value })}
+                    placeholder="Telefone" aria-label="Telefone" maxLength={60} />
+                  <input className={inputCls} type="email" inputMode="email" value={r.email} onChange={e => setReferencia(i, { email: e.target.value })}
+                    placeholder="E-mail" aria-label="E-mail" maxLength={254} />
+                </div>
+              </div>
+            ))}
+            <ErroCampo erro={erroDe(erros, 'referencias_comerciais') ? 'Confira as referências comerciais.' : undefined} />
+            <Botao variante="fantasma" Icon={Plus} className="self-start text-accent px-[6px]"
+              onClick={() => set({ referencias_comerciais: [...f.referencias_comerciais, referenciaVazia()] })}>
+              Adicionar referência
             </Botao>
           </Bloco>
 
