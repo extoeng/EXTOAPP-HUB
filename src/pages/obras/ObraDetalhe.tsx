@@ -8,7 +8,7 @@ import {
   categoriaMeta, copiar, enderecoPrincipal, mapaHref, restricaoDeVisibilidade, rotuloAba, telHref, telefonePrincipal, textoDaObra, whatsappHref,
 } from './util'
 import { Botao, CopyButton, IconLink, SectionTitle, Selo } from './ui'
-import { CartaoCnpjSecao } from './CartaoCnpjSecao'
+import { AnexoSecao } from './AnexoSecao'
 
 function Linha({ rotulo, children, acoes }: { rotulo: string; children: React.ReactNode; acoes?: React.ReactNode }) {
   return (
@@ -124,7 +124,8 @@ export function ObraDetalhe({ obra, canManage, onClose, onEditar, onDuplicar, on
             </>
           )}
 
-          <CartaoCnpjSecao obra={obra} canManage={canManage} onAtualizada={onAtualizada} avisar={avisar} />
+          <AnexoSecao tipo="cartao_cnpj" obra={obra} canManage={canManage} onAtualizada={onAtualizada} avisar={avisar} />
+          <AnexoSecao tipo="contrato_social" obra={obra} canManage={canManage} onAtualizada={onAtualizada} avisar={avisar} />
 
           {ends.length > 0 && (
             <>

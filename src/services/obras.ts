@@ -62,13 +62,19 @@ export interface Obra extends Visibilidade {
   documentos: Record<string, string>
   /** Só exibição: Fatura/Entrega/Cobrança preenchidos. */
   enderecos: Record<string, string>
-  /** Cartão CNPJ anexado (null = sem anexo). Só os dados de exibição; o arquivo sai por `abrirCartaoCnpj`. */
-  cartao_cnpj: CartaoCnpj | null
+  /** Cartão CNPJ anexado (null = sem anexo). Só os dados de exibição; o arquivo sai por `abrirAnexo`. */
+  cartao_cnpj: Anexo | null
+  /** Contrato social anexado (null = sem anexo), idem. */
+  contrato_social?: Anexo | null
   criado_em: string
   atualizado_em: string
 }
 
-export interface CartaoCnpj {
+/** Anexos de arquivo único da obra (chave = campo na obra). */
+export type TipoAnexo = 'cartao_cnpj' | 'contrato_social'
+const ROTA_ANEXO: Record<TipoAnexo, string> = { cartao_cnpj: 'cartao-cnpj', contrato_social: 'contrato-social' }
+
+export interface Anexo {
   nome: string
   tamanho: number
   /** ISO de quando foi anexada a última versão. */
@@ -77,7 +83,7 @@ export interface CartaoCnpj {
   desatualizado: boolean
 }
 
-export type ObraDados = Omit<Obra, 'id' | 'documentos' | 'enderecos' | 'cartao_cnpj' | 'criado_em' | 'atualizado_em'>
+export type ObraDados = Omit<Obra, 'id' | 'documentos' | 'enderecos' | TipoAnexo | 'criado_em' | 'atualizado_em'>
 
 export interface ObrasResult {
   obras: Obra[]
@@ -124,20 +130,21 @@ export async function atualizarObra(id: string, dados: Partial<ObraDados>): Prom
   return resultado(await apiFetch(`/obras/${id}/`, { method: 'PATCH', body: JSON.stringify(dados) }).catch(() => null))
 }
 
-/** URL assinada (vale 1h) do cartão CNPJ da obra. Qualquer um que veja a obra. */
-export async function abrirCartaoCnpj(id: string): Promise<Resultado<{ nome: string; url: string }>> {
-  return resultado(await apiFetch(`/obras/${id}/cartao-cnpj/`).catch(() => null))
+/** URL assinada (vale 1h) do anexo da obra. Qualquer um que veja a obra. */
+export async function abrirAnexo(id: string, tipo: TipoAnexo): Promise<Resultado<{ nome: string; url: string }>> {
+  return resultado(await apiFetch(`/obras/${id}/${ROTA_ANEXO[tipo]}/`).catch(() => null))
 }
 
-/** Anexa (ou troca) o cartão CNPJ — PDF/JPG/PNG até 10 MB. Só Administrador. Devolve a obra atualizada. */
-export async function anexarCartaoCnpj(id: string, arquivo: File): Promise<Resultado<Obra>> {
+/** Anexa (ou troca) o arquivo — PDF/JPG/PNG (cartão até 10 MB, contrato social
+ *  até 25 MB). Só Administrador. Devolve a obra atualizada. */
+export async function anexarAnexo(id: string, tipo: TipoAnexo, arquivo: File): Promise<Resultado<Obra>> {
   const form = new FormData()
   form.append('arquivo', arquivo)
-  return resultado(await apiFetch(`/obras/${id}/cartao-cnpj/`, { method: 'POST', body: form }).catch(() => null))
+  return resultado(await apiFetch(`/obras/${id}/${ROTA_ANEXO[tipo]}/`, { method: 'POST', body: form }).catch(() => null))
 }
 
-export async function removerCartaoCnpj(id: string): Promise<Resultado<void>> {
-  return resultado(await apiFetch(`/obras/${id}/cartao-cnpj/`, { method: 'DELETE' }).catch(() => null))
+export async function removerAnexo(id: string, tipo: TipoAnexo): Promise<Resultado<void>> {
+  return resultado(await apiFetch(`/obras/${id}/${ROTA_ANEXO[tipo]}/`, { method: 'DELETE' }).catch(() => null))
 }
 
 /** Colaboradores com vínculo ativo cujo nome/e-mail bate com `q` (mín. 2 letras). Só Administrador. */

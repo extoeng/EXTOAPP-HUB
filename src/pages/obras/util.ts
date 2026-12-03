@@ -176,7 +176,7 @@ export function restricaoDeVisibilidade(o: Visibilidade): string | null {
 }
 
 export function dadosDaObra(o: Obra): ObraDados {
-  const { id: _id, documentos: _d, enderecos: _e, cartao_cnpj: _k, criado_em: _c, atualizado_em: _a, ...dados } = o
+  const { id: _id, documentos: _d, enderecos: _e, cartao_cnpj: _k, contrato_social: _cs, criado_em: _c, atualizado_em: _a, ...dados } = o
   return {
     // Campos da ficha cadastral com padrão (resposta de um backend anterior a eles).
     ...obraVazia(),
