@@ -17,8 +17,16 @@ export interface Visibilidade { visivel_padrao: boolean; visivel_avancado: boole
 
 /** Pessoa da equipe da obra. Com `colaborador_id`, nome/telefone/e-mail vêm do
  *  cadastro do colaborador (RH) e acompanham mudanças dele; só `cargo` (função
- *  na obra) é editável. Sem `colaborador_id` = texto antigo da planilha. */
-export interface EquipeMembro { colaborador_id: string | null; cargo: string; nome: string; telefone: string; email: string }
+ *  na obra) é editável. Sem `colaborador_id` = texto antigo da planilha.
+ *  `agenda_entrega` / `envio_nf`: aparece na ficha cadastral como contato do
+ *  agendamento da entrega / de envio da nota fiscal (a mesma pessoa pode ter os dois). */
+export interface EquipeMembro {
+  colaborador_id: string | null; cargo: string; nome: string; telefone: string; email: string
+  agenda_entrega: boolean; envio_nf: boolean
+}
+
+/** Referência comercial da ficha cadastral (fornecedor que já atende a obra). */
+export interface ReferenciaComercial { empresa: string; contato: string; telefone: string; email: string }
 
 /** Resultado da busca de colaboradores (autocomplete da equipe). */
 export interface ColaboradorBusca { colaborador_id: string; nome: string; email: string; telefone: string; cargo: string }
@@ -36,6 +44,8 @@ export interface Obra extends Visibilidade {
   cno: string
   ie: string
   im: string
+  /** Nº da obra no SFOBRAS (Prefeitura). */
+  sfobras: string
   endereco_fatura: string
   endereco_entrega: string
   endereco_cobranca: string
@@ -43,17 +53,28 @@ export interface Obra extends Visibilidade {
   telefones: string[]
   equipe: EquipeMembro[]
   observacoes: string
+  /** Ficha cadastral: referência bancária e referências comerciais. */
+  banco: string
+  agencia: string
+  banco_telefone: string
+  referencias_comerciais: ReferenciaComercial[]
   /** Só exibição: CNPJ/CNO/IE/IM preenchidos. */
   documentos: Record<string, string>
   /** Só exibição: Fatura/Entrega/Cobrança preenchidos. */
   enderecos: Record<string, string>
-  /** Cartão CNPJ anexado (null = sem anexo). Só os dados de exibição; o arquivo sai por `abrirCartaoCnpj`. */
-  cartao_cnpj: CartaoCnpj | null
+  /** Cartão CNPJ anexado (null = sem anexo). Só os dados de exibição; o arquivo sai por `abrirAnexo`. */
+  cartao_cnpj: Anexo | null
+  /** Contrato social anexado (null = sem anexo), idem. */
+  contrato_social?: Anexo | null
   criado_em: string
   atualizado_em: string
 }
 
-export interface CartaoCnpj {
+/** Anexos de arquivo único da obra (chave = campo na obra). */
+export type TipoAnexo = 'cartao_cnpj' | 'contrato_social'
+const ROTA_ANEXO: Record<TipoAnexo, string> = { cartao_cnpj: 'cartao-cnpj', contrato_social: 'contrato-social' }
+
+export interface Anexo {
   nome: string
   tamanho: number
   /** ISO de quando foi anexada a última versão. */
@@ -62,7 +83,7 @@ export interface CartaoCnpj {
   desatualizado: boolean
 }
 
-export type ObraDados = Omit<Obra, 'id' | 'documentos' | 'enderecos' | 'cartao_cnpj' | 'criado_em' | 'atualizado_em'>
+export type ObraDados = Omit<Obra, 'id' | 'documentos' | 'enderecos' | TipoAnexo | 'criado_em' | 'atualizado_em'>
 
 export interface ObrasResult {
   obras: Obra[]
@@ -109,20 +130,21 @@ export async function atualizarObra(id: string, dados: Partial<ObraDados>): Prom
   return resultado(await apiFetch(`/obras/${id}/`, { method: 'PATCH', body: JSON.stringify(dados) }).catch(() => null))
 }
 
-/** URL assinada (vale 1h) do cartão CNPJ da obra. Qualquer um que veja a obra. */
-export async function abrirCartaoCnpj(id: string): Promise<Resultado<{ nome: string; url: string }>> {
-  return resultado(await apiFetch(`/obras/${id}/cartao-cnpj/`).catch(() => null))
+/** URL assinada (vale 1h) do anexo da obra. Qualquer um que veja a obra. */
+export async function abrirAnexo(id: string, tipo: TipoAnexo): Promise<Resultado<{ nome: string; url: string }>> {
+  return resultado(await apiFetch(`/obras/${id}/${ROTA_ANEXO[tipo]}/`).catch(() => null))
 }
 
-/** Anexa (ou troca) o cartão CNPJ — PDF/JPG/PNG até 10 MB. Só Administrador. Devolve a obra atualizada. */
-export async function anexarCartaoCnpj(id: string, arquivo: File): Promise<Resultado<Obra>> {
+/** Anexa (ou troca) o arquivo — PDF/JPG/PNG (cartão até 10 MB, contrato social
+ *  até 25 MB). Só Administrador. Devolve a obra atualizada. */
+export async function anexarAnexo(id: string, tipo: TipoAnexo, arquivo: File): Promise<Resultado<Obra>> {
   const form = new FormData()
   form.append('arquivo', arquivo)
-  return resultado(await apiFetch(`/obras/${id}/cartao-cnpj/`, { method: 'POST', body: form }).catch(() => null))
+  return resultado(await apiFetch(`/obras/${id}/${ROTA_ANEXO[tipo]}/`, { method: 'POST', body: form }).catch(() => null))
 }
 
-export async function removerCartaoCnpj(id: string): Promise<Resultado<void>> {
-  return resultado(await apiFetch(`/obras/${id}/cartao-cnpj/`, { method: 'DELETE' }).catch(() => null))
+export async function removerAnexo(id: string, tipo: TipoAnexo): Promise<Resultado<void>> {
+  return resultado(await apiFetch(`/obras/${id}/${ROTA_ANEXO[tipo]}/`, { method: 'DELETE' }).catch(() => null))
 }
 
 /** Colaboradores com vínculo ativo cujo nome/e-mail bate com `q` (mín. 2 letras). Só Administrador. */
@@ -184,6 +206,26 @@ export async function importarPlanilha(
   form.append('aplicar', opts.aplicar ? '1' : '0')
   form.append('ausentes', opts.ausentes)
   return resultado(await apiFetch('/obras/importar/', { method: 'POST', body: form }).catch(() => null))
+}
+
+/** Baixa a ficha cadastral da obra em PDF (quem vê a obra). O nome do arquivo
+ *  vem do backend ("<Obra> - Ficha cadastral.pdf", com acento em `filename*`). */
+export async function baixarFichaCadastral(id: string): Promise<Resultado<void>> {
+  const res = await apiFetch(`/obras/${id}/ficha-cadastral/?baixar=1`).catch(() => null)
+  if (!res || !res.ok) return resultado(res)
+  const blob = await res.blob()
+  const disposicao = res.headers.get('Content-Disposition') ?? ''
+  const utf8 = /filename\*=utf-8''([^;]+)/i.exec(disposicao)?.[1]
+  const simples = /filename="([^"]+)"/.exec(disposicao)?.[1]
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = (utf8 ? decodeURIComponent(utf8) : simples) ?? 'Ficha cadastral.pdf'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return { ok: true, data: undefined }
 }
 
 /** Baixa o .xlsx no modelo da planilha da Suprimentos. */

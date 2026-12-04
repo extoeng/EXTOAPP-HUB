@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Link2, Loader2, Mail, Phone, Repeat, Search, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Link2, Loader2, Mail, Phone, Receipt, Repeat, Search, Trash2, Truck } from 'lucide-react'
 import { buscarColaboradores, type ColaboradorBusca, type EquipeMembro } from '../../services/obras'
 import { inputCls } from './util'
+
+/** Marcação da pessoa na ficha cadastral (agenda a entrega / recebe a NF). */
+function Marca({ ligada, onChange, Icon, children }: {
+  ligada: boolean; onChange: (v: boolean) => void; Icon: React.ElementType; children: React.ReactNode
+}) {
+  return (
+    <label className="inline-flex items-center gap-[7px] cursor-pointer select-none min-h-[30px]">
+      <input type="checkbox" checked={ligada} onChange={e => onChange(e.target.checked)} className="w-[17px] h-[17px] accent-[#B31C1C]" />
+      <Icon size={14} className={ligada ? 'text-accent' : 'text-text-faint'} />
+      <span className="font-hanken text-[13px] text-ink-soft">{children}</span>
+    </label>
+  )
+}
 
 const MIN_LETRAS = 2
 
@@ -131,6 +144,13 @@ export function EquipeMembroCampo({ indice, total, membro, onChange, onMover, on
           )}
           <input className={inputCls} list="obras-cargos" value={membro.cargo} onChange={e => onChange({ cargo: e.target.value })}
             placeholder="Função na obra (ex.: Engº Resid.)" aria-label="Função na obra" maxLength={80} />
+          <div className="flex flex-col gap-[4px]">
+            <span className="font-hanken text-[11.5px] text-text-faint">Na ficha cadastral:</span>
+            <div className="flex flex-wrap gap-x-[16px] gap-y-[6px]">
+              <Marca ligada={!!membro.agenda_entrega} onChange={v => onChange({ agenda_entrega: v })} Icon={Truck}>Agenda a entrega</Marca>
+              <Marca ligada={!!membro.envio_nf} onChange={v => onChange({ envio_nf: v })} Icon={Receipt}>Recebe a nota fiscal</Marca>
+            </div>
+          </div>
         </>
       )}
     </div>
