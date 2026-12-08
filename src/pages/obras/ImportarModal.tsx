@@ -158,7 +158,7 @@ export function ImportarModal({ totalAtual, onClose, onImportado }: {
               </div>
             )}
             <p className="m-0 font-hanken text-[12px] text-text-faint leading-[1.5]">
-              A importação substitui os dados da planilha (inclusive a equipe e a ordem). "Ativa" e "Observações" não estão na planilha e não mudam.
+              A importação substitui os dados da planilha (inclusive a ordem). A equipe não vem da planilha: ela é a equipe da SPE, mudada aqui no formulário, no Quadro de Equipes ou no Painel. "Ativa" e "Observações" não estão na planilha e não mudam.
             </p>
           </div>
         )}
