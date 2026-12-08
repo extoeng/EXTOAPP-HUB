@@ -110,10 +110,11 @@ export function ObraDetalhe({ obra, canManage, onClose, onEditar, onDuplicar, on
             )}
           </div>
 
-          {obra.organizacao && (
+          {(obra.organizacao || obra.spe_nome) && (
             <>
               <SectionTitle Icon={Building2}>Organização</SectionTitle>
-              <Linha rotulo="Razão social" acoes={<CopyButton value={obra.organizacao} />}>{obra.organizacao}</Linha>
+              {obra.organizacao && <Linha rotulo="Razão social" acoes={<CopyButton value={obra.organizacao} />}>{obra.organizacao}</Linha>}
+              {obra.spe_nome && <Linha rotulo="SPE" acoes={<CopyButton value={obra.spe_nome} />}>{obra.spe_nome}</Linha>}
             </>
           )}
 
@@ -163,7 +164,7 @@ export function ObraDetalhe({ obra, canManage, onClose, onEditar, onDuplicar, on
 
           {equipe.length > 0 && (
             <>
-              <SectionTitle Icon={Users}>Equipe</SectionTitle>
+              <SectionTitle Icon={Users}>Equipe da obra</SectionTitle>
               <ul className="m-0 p-0 list-none flex flex-col gap-[8px]">
                 {equipe.map((m, i) => {
                   const wa = m.telefone ? whatsappHref(m.telefone) : null

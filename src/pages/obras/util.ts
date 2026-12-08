@@ -72,7 +72,7 @@ const soDigitos = (t: string) => t.replace(/\D/g, '')
  *  CNPJ/telefone digitado com ou sem pontuação. */
 export function indiceBusca(o: Obra): { texto: string; digitos: string } {
   const partes = [
-    o.nome, o.numero, o.organizacao, o.categoria, o.aba, o.email, o.cnpj, o.cno, o.ie, o.im, o.sfobras ?? '',
+    o.nome, o.numero, o.organizacao, o.spe_nome ?? '', o.categoria, o.aba, o.email, o.cnpj, o.cno, o.ie, o.im, o.sfobras ?? '',
     o.endereco_fatura, o.endereco_entrega, o.endereco_cobranca, o.observacoes,
     ...o.telefones, ...o.equipe.flatMap(m => [m.cargo, m.nome, m.telefone, m.email]),
   ]
@@ -84,6 +84,11 @@ export function casaBusca(indice: { texto: string; digitos: string }, termos: st
 }
 
 // ── Exibição ────────────────────────────────────────────────────────────────
+/** Razão social e SPE numa linha ("" = nenhum dos dois). */
+export function organizacaoESpe(o: Obra): string {
+  return [o.organizacao, o.spe_nome ? `SPE: ${o.spe_nome}` : ''].filter(Boolean).join(' · ')
+}
+
 /** Endereço do local da obra: Entrega > Cobrança > Fatura (Fatura costuma ser a sede). */
 export function enderecoPrincipal(o: Obra): string {
   return o.endereco_entrega || o.endereco_cobranca || o.endereco_fatura || ''
@@ -130,6 +135,7 @@ export function mapaHref(endereco: string): string {
 export function textoDaObra(o: Obra): string {
   const linhas: string[] = [`${o.numero ? `#${o.numero} ` : ''}${o.nome}`]
   if (o.organizacao) linhas.push(o.organizacao)
+  if (o.spe_nome) linhas.push(`SPE: ${o.spe_nome}`)
   for (const [rotulo, valor] of [['CNPJ', o.cnpj], ['CNO', o.cno], ['SFOBRAS', o.sfobras], ['IE', o.ie], ['IM', o.im]]) {
     if (valor) linhas.push(`${rotulo}: ${valor}`)
   }
@@ -140,7 +146,7 @@ export function textoDaObra(o: Obra): string {
   if (o.telefones.length) linhas.push(`Telefone: ${o.telefones.join(' / ')}`)
   const equipe = o.equipe.filter(m => m.nome)
   if (equipe.length) {
-    linhas.push('Equipe:')
+    linhas.push('Equipe da obra:')
     for (const m of equipe) linhas.push(`- ${m.cargo ? `${m.cargo}: ` : ''}${m.nome}${m.telefone ? ` · ${m.telefone}` : ''}${m.email ? ` · ${m.email}` : ''}`)
   }
   return linhas.join('\n')
@@ -154,7 +160,7 @@ export function formatarDataHora(iso: string): string {
 
 export function obraVazia(parcial: Partial<ObraDados> = {}): ObraDados {
   return {
-    nome: '', numero: '', organizacao: '', aba: '', categoria: '', ativo: true, visivel_padrao: true, visivel_avancado: true, ordem: 0,
+    nome: '', numero: '', organizacao: '', spe: null, spe_nome: '', aba: '', categoria: '', ativo: true, visivel_padrao: true, visivel_avancado: true, ordem: 0,
     cnpj: '', cno: '', ie: '', im: '', sfobras: '', endereco_fatura: '', endereco_entrega: '', endereco_cobranca: '',
     email: '', telefones: [], equipe: [], observacoes: '',
     banco: '', agencia: '', banco_telefone: '', referencias_comerciais: [], ...parcial,

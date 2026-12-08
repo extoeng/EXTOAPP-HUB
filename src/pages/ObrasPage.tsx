@@ -17,7 +17,7 @@ import {
 } from '../services/obras'
 import {
   abasDe, casaBusca, categoriaMeta, dadosDaObra, enderecoPrincipal, enderecoResumo, formatarDataHora, guardar,
-  indiceBusca, inputCls, ler, normalizar, obraVazia, responsavel, restricaoDeVisibilidade, rotuloAba, telHref, telefonePrincipal, type CategoriaMeta,
+  indiceBusca, inputCls, ler, normalizar, obraVazia, organizacaoESpe, responsavel, restricaoDeVisibilidade, rotuloAba, telHref, telefonePrincipal, type CategoriaMeta,
 } from './obras/util'
 import { Aviso, Botao, ConfirmDialog, CopyButton, Modal, Painel, QuemPodeVer, Selo, type Confirmacao } from './obras/ui'
 import { ObraDetalhe } from './obras/ObraDetalhe'
@@ -93,7 +93,7 @@ function ObraCard({ obra, meta, onOpen, selecionando, selecionada, onToggle }: {
         )}
         <div className="flex-1 min-w-0">
           <div className="font-archivo font-semibold text-[15px] leading-[1.25] text-ink line-clamp-2 break-words">{obra.nome}</div>
-          <div className="font-hanken text-[12px] text-text-muted leading-[1.35] truncate">{obra.organizacao || '—'}</div>
+          <div className="font-hanken text-[12px] text-text-muted leading-[1.35] truncate">{organizacaoESpe(obra) || '—'}</div>
         </div>
         {!selecionando && <ChevronRight size={16} strokeWidth={1.8} className="flex-shrink-0 text-text-faint sm:opacity-0 sm:group-hover:opacity-100 transition-opacity mt-[2px]" />}
       </div>
@@ -177,7 +177,7 @@ function ObraLinha({ obra, onOpen, selecionando, selecionada, onToggle }: {
         {obra.nome}{!obra.ativo && <span className="ml-[6px] text-[11px] text-text-faint">(inativa)</span>}
         {restricaoDeVisibilidade(obra) && <Lock size={11} className="ml-[6px] inline text-[#7A5C99]" aria-label={restricaoDeVisibilidade(obra)!} />}
       </span>
-      <span className="min-w-0 font-hanken text-[12.5px] text-text-muted truncate" title={obra.organizacao}>{obra.organizacao}</span>
+      <span className="min-w-0 font-hanken text-[12.5px] text-text-muted truncate" title={organizacaoESpe(obra)}>{organizacaoESpe(obra)}</span>
       <span className="flex items-center min-w-0 font-hanken text-[12.5px] text-ink-soft tabular-nums">
         <span className="truncate">{obra.cnpj}</span>{obra.cnpj && !selecionando && <CopyButton value={obra.cnpj} size="sm" label="Copiar CNPJ" />}
       </span>
@@ -627,7 +627,7 @@ export function ObrasPage({ onBack, canManage = false, initialSelectKey }: Props
                       <div className="hidden md:block bg-surface border border-border rounded-[14px] overflow-x-auto">
                         <div className="min-w-[1080px]">
                           <div className={`grid ${COLS_LISTA} gap-[10px] px-[12px] py-[8px] border-b border-border bg-tile-bg/50 font-hanken font-semibold text-[11px] uppercase tracking-[0.04em] text-label`}>
-                            <span /><span>Nº</span><span>Obra</span><span>Organização</span><span>CNPJ</span><span>Telefone</span><span>Endereço</span><span>Responsável</span>
+                            <span /><span>Nº</span><span>Obra</span><span>Organização / SPE</span><span>CNPJ</span><span>Telefone</span><span>Endereço</span><span>Responsável</span>
                           </div>
                           {g.itens.map(o => (
                             <ObraLinha key={o.id} obra={o} onOpen={() => setPainel({ tipo: 'detalhe', id: o.id })}
