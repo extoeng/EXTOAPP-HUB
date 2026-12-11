@@ -1,7 +1,9 @@
 // Cliente da API de Dados das Obras (NEXUS, app `obras`).
 // Desde 2026-10 a obra é cadastro manual próprio (sem vínculo com o Mega); desde
 // 2026-12 a obra aponta pra uma SPE (`spe`) e a equipe da obra é a equipe da SPE
-// (a mesma do Quadro de Equipes e do Painel; obras da mesma SPE dividem a equipe):
+// (a mesma do Quadro de Equipes e do Painel; obras da mesma SPE dividem a equipe).
+// Desde 2026-12-11 a equipe é SÓ LEITURA aqui: muda no Quadro de Equipes das Obras
+// (mandar `equipe` ao salvar a obra dá 400):
 // - qualquer capability do app `obras` lê: `view` ("Padrão") vê as obras
 //   marcadas `visivel_padrao`; `avancado` ("Avançado") vê as marcadas
 //   `visivel_avancado` (cada obra pode ter as duas marcações);
@@ -17,10 +19,9 @@ import { apiFetch } from './api'
 /** Quem enxerga a obra (as duas marcações podem estar ligadas; ao menos uma). */
 export interface Visibilidade { visivel_padrao: boolean; visivel_avancado: boolean }
 
-/** Pessoa da equipe da obra (= equipe da SPE). Com `colaborador_id`, nome/telefone/
- *  e-mail vêm do cadastro do colaborador (RH) e acompanham mudanças dele; só `cargo`
- *  (função na obra; vazio = cargo do RH) é editável. A ordem da lista é a ordem da
- *  equipe. Sem `colaborador_id` = texto antigo da planilha (o backend ignora ao salvar).
+/** Pessoa da equipe da obra (= equipe da SPE), só leitura. Nome/telefone/e-mail vêm
+ *  do cadastro do colaborador (RH); `cargo` é a função na obra. A ordem da lista é a
+ *  ordem da equipe.
  *  `agenda_entrega` / `envio_nf`: aparece na ficha cadastral como contato do
  *  agendamento da entrega / de envio da nota fiscal (a mesma pessoa pode ter os dois). */
 export interface EquipeMembro {
@@ -33,9 +34,6 @@ export interface ReferenciaComercial { empresa: string; contato: string; telefon
 
 /** SPE pra ligar à obra (`GET /obras/spes/`, ordenadas por nome). */
 export interface SpeOpcao { id: string; nome: string; cnpj: string; ativo: boolean }
-
-/** Resultado da busca de colaboradores (autocomplete da equipe). */
-export interface ColaboradorBusca { colaborador_id: string; nome: string; email: string; telefone: string; cargo: string }
 
 export interface Obra extends Visibilidade {
   id: string
@@ -155,13 +153,6 @@ export async function anexarAnexo(id: string, tipo: TipoAnexo, arquivo: File): P
 
 export async function removerAnexo(id: string, tipo: TipoAnexo): Promise<Resultado<void>> {
   return resultado(await apiFetch(`/obras/${id}/${ROTA_ANEXO[tipo]}/`, { method: 'DELETE' }).catch(() => null))
-}
-
-/** Colaboradores com vínculo ativo cujo nome/e-mail bate com `q` (mín. 2 letras). Só Administrador. */
-export async function buscarColaboradores(q: string): Promise<ColaboradorBusca[]> {
-  const res = await apiFetch(`/obras/colaboradores/?q=${encodeURIComponent(q)}`).catch(() => null)
-  if (!res || !res.ok) return []
-  return res.json()
 }
 
 /** SPEs pra escolher no formulário (ativas e inativas). Só Administrador. */
