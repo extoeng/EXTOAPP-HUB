@@ -4,15 +4,15 @@ import {
 } from 'lucide-react'
 import {
   atualizarObra, criarObra, fetchSpes, mensagemErro,
-  type EquipeMembro, type ErrosApi, type Obra, type ObraDados, type ReferenciaComercial, type SpeOpcao,
+  type ErrosApi, type Obra, type ObraDados, type ReferenciaComercial, type SpeOpcao,
 } from '../../services/obras'
-import { ABAS_CONHECIDAS, inputCls, membroVazio, referenciaVazia, rotuloAba } from './util'
-import { EquipeMembroCampo } from './EquipeMembroCampo'
+import { ABAS_CONHECIDAS, inputCls, referenciaVazia, rotuloAba } from './util'
 import { Botao, ErroCampo, QuemPodeVer, Rotulo, SectionTitle } from './ui'
 
-const CARGOS_SUGERIDOS = ['Gerente', 'Engº Coord.', 'Engº Resid.', 'Administr.', 'Estagiário', 'Técnico de Segurança']
+/** Onde a equipe da obra é alterada (aqui ela é só leitura). */
+const QUADRO_EQUIPES = 'https://equipes.extoapp.com.br'
 
-export interface Sugestoes { abas: string[]; categorias: string[]; cargos: string[] }
+export interface Sugestoes { abas: string[]; categorias: string[] }
 
 function Campo({ rotulo, obrigatorio, erro, children, className = '' }: {
   rotulo: string; obrigatorio?: boolean; erro?: string; children: React.ReactNode; className?: string
@@ -81,27 +81,18 @@ export function ObraForm({ obraId, inicial, sugestoes, onCancel, onSalvo }: {
     const spe = id ? (spes ?? []).find(s => s.id === id) : undefined
     set({ spe: id || null, spe_nome: id ? (spe?.nome ?? (id === inicial.spe ? inicial.spe_nome : '')) : '' })
   }
-  // A equipe da obra é a da SPE: sem SPE não há equipe; trocando a SPE, a equipe
-  // mostrada ainda é a da SPE antiga — só dá pra mexer depois de salvar.
+  // A equipe da obra é a da SPE: trocando a SPE, a equipe mostrada ainda é a
+  // da SPE antiga até salvar.
   const speMudou = f.spe !== inicial.spe
-  const equipeBloqueada = !f.spe || speMudou
 
   const abas = useMemo(() => {
     const todas = [...ABAS_CONHECIDAS.map(a => a.valor), ...sugestoes.abas]
     return [...new Set(todas.filter(Boolean))]
   }, [sugestoes.abas])
-  const cargos = useMemo(() => [...new Set([...CARGOS_SUGERIDOS, ...sugestoes.cargos].filter(Boolean))], [sugestoes.cargos])
 
   const setTel = (i: number, v: string) => set({ telefones: f.telefones.map((t, j) => (j === i ? v : t)) })
-  const setMembro = (i: number, patch: Partial<EquipeMembro>) =>
-    set({ equipe: f.equipe.map((m, j) => (j === i ? { ...m, ...patch } : m)) })
   const setReferencia = (i: number, patch: Partial<ReferenciaComercial>) =>
     set({ referencias_comerciais: f.referencias_comerciais.map((r, j) => (j === i ? { ...r, ...patch } : r)) })
-  const moverMembro = (i: number, d: -1 | 1) => {
-    const n = [...f.equipe]
-    ;[n[i], n[i + d]] = [n[i + d], n[i]]
-    set({ equipe: n })
-  }
 
   function cancelar() {
     if (alterado && !window.confirm('Descartar as alterações não salvas?')) return
@@ -112,12 +103,8 @@ export function ObraForm({ obraId, inicial, sugestoes, onCancel, onSalvo }: {
     e?.preventDefault()
     if (!f.nome.trim()) { setErros({ nome: ['Informe o nome da obra.'] }); return }
     setErros({}); setSalvando(true)
-    // A equipe só vai quando foi mexida (e a SPE é a mesma): salvar a equipe grava a
-    // equipe da SPE, e mandar a lista sem mudança desfaria o que outro mudou no
-    // Quadro de Equipes/Painel enquanto o formulário estava aberto.
-    const { spe_nome: _speNome, equipe, ...resto } = f
-    const equipeMudou = JSON.stringify(equipe) !== JSON.stringify(inicial.equipe)
-    const dados: Partial<ObraDados> = equipeMudou && !speMudou ? { ...resto, equipe } : resto
+    // A equipe nunca vai: aqui ela é só leitura (muda no Quadro de Equipes das Obras).
+    const { spe_nome: _speNome, equipe: _equipe, ...dados } = f
     const r = obraId ? await atualizarObra(obraId, dados) : await criarObra(dados)
     setSalvando(false)
     if (!r.ok) { setErros(r.erros); return }
@@ -248,35 +235,31 @@ export function ObraForm({ obraId, inicial, sugestoes, onCancel, onSalvo }: {
           </Bloco>
 
           <Bloco Icon={Users} titulo={`Equipe da obra${f.equipe.length ? ` (${f.equipe.length})` : ''}`}>
-            {equipeBloqueada ? (
-              <div className="font-hanken text-[12.5px] text-[#8A5A00] bg-[rgba(184,134,43,0.10)] rounded-[10px] px-[12px] py-[8px]">
-                {!f.spe
-                  ? 'Escolha a SPE para montar a equipe: a equipe da obra é a da SPE.'
-                  : 'A equipe passa a ser a da SPE escolhida depois de salvar.'}
-              </div>
+            {/* Só leitura (decisão de 2026-12-11): a equipe muda só no Quadro de Equipes das Obras. */}
+            <p className="m-0 font-hanken text-[12.5px] text-text-muted leading-[1.45]">
+              {!f.spe
+                ? 'Sem SPE ligada, a obra não tem equipe. A equipe da obra é a da SPE.'
+                : speMudou
+                  ? 'Depois de salvar, a equipe passa a ser a da SPE escolhida.'
+                  : <>É a equipe da SPE{f.spe_nome ? ` (${f.spe_nome})` : ''}. Para alterar, use o{' '}
+                    <a href={QUADRO_EQUIPES} target="_blank" rel="noopener noreferrer" className="text-accent font-semibold hover:underline">
+                      Quadro de Equipes das Obras
+                    </a>.</>}
+            </p>
+            {f.spe && !speMudou && (f.equipe.length ? (
+              <ul className="m-0 p-0 list-none flex flex-col divide-y divide-border rounded-[12px] border border-border">
+                {f.equipe.map((m, i) => (
+                  <li key={m.colaborador_id ?? i} className="px-[12px] py-[8px] font-hanken min-w-0">
+                    <div className="text-[13.5px] font-medium text-ink truncate">{m.nome || '—'}</div>
+                    <div className="text-[12px] text-text-muted truncate">{m.cargo || 'Sem função'}</div>
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <p className="m-0 font-hanken text-[12.5px] text-text-muted leading-[1.45]">
-                É a equipe da SPE{f.spe_nome ? ` (${f.spe_nome})` : ''}: a mesma do Quadro de Equipes e do Painel. Mudar aqui muda em todas as obras dessa SPE.
-              </p>
-            )}
-            <fieldset disabled={equipeBloqueada} className={`m-0 p-0 border-0 min-w-0 flex flex-col gap-[12px] ${equipeBloqueada ? 'opacity-60' : ''}`}>
-              {f.equipe.length === 0 && !equipeBloqueada && (
-                <div className="rounded-[12px] border border-dashed border-border px-[14px] py-[14px] font-hanken text-[13px] text-text-faint text-center">
-                  Nenhuma pessoa na equipe. A equipe é escolhida entre os colaboradores cadastrados.
-                </div>
-              )}
-              <datalist id="obras-cargos">{cargos.map(c => <option key={c} value={c} />)}</datalist>
-              {f.equipe.map((m, i) => (
-                <EquipeMembroCampo key={i} indice={i} total={f.equipe.length} membro={m}
-                  onChange={patch => setMembro(i, patch)} onMover={d => moverMembro(i, d)}
-                  onRemover={() => set({ equipe: f.equipe.filter((_, j) => j !== i) })} />
-              ))}
-              <Botao variante="fantasma" Icon={Plus} className="self-start text-accent px-[6px]"
-                onClick={() => set({ equipe: [...f.equipe, membroVazio()] })}>
-                Adicionar pessoa
-              </Botao>
-            </fieldset>
-            <ErroCampo erro={erroDe(erros, 'equipe') ? 'Confira a equipe: ' + erroDe(erros, 'equipe') : undefined} />
+              <div className="rounded-[12px] border border-dashed border-border px-[14px] py-[14px] font-hanken text-[13px] text-text-faint text-center">
+                Nenhuma pessoa na equipe.
+              </div>
+            ))}
           </Bloco>
 
           <Bloco Icon={Landmark} titulo="Referências bancárias">

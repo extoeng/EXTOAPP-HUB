@@ -365,7 +365,6 @@ export function ObrasPage({ onBack, canManage = false, initialSelectKey }: Props
   const sugestoes: Sugestoes = useMemo(() => ({
     abas: abasDe(obras, ordemAbas),
     categorias: agrupar(obras).map(g => g.key).filter(Boolean),
-    cargos: [...new Set(obras.flatMap(o => o.equipe.map(m => m.cargo)).filter(Boolean))].sort(),
   }), [obras, ordemAbas])
 
   // Se a aba filtrada sumiu (ex. depois de mover/importar), volta pra "Todas".
